@@ -25,7 +25,7 @@ describe 'stunnel::instance' do
     context "on #{os}" do
       let(:title) { 'nfs' }
       let(:facts) do
-        mock_selinux_enforcing_facts(os_facts.merge(haveged__rngd_enabled: false))
+        mock_selinux_enforcing_facts(os_facts)
       end
 
       context 'with rngd = true' do
@@ -66,7 +66,7 @@ describe 'stunnel::instance' do
 
       context 'with a hybrid group in curves and OpenSSL 1.1.1k' do
         let(:facts) do
-          mock_selinux_enforcing_facts(os_facts.merge(haveged__rngd_enabled: false, stunnel_openssl_version: '1.1.1k'))
+          mock_selinux_enforcing_facts(os_facts.merge(stunnel_openssl_version: '1.1.1k'))
         end
         let(:params) { { client: false, connect: [2049], accept: 20_490, curves: ['X25519MLKEM768', 'X25519'] } }
 
@@ -85,19 +85,10 @@ describe 'stunnel::instance' do
         it { is_expected.to compile.and_raise_error(%r{'ssl_version_min' \(TLSv1.3\) is higher than 'ssl_version_max'}) }
       end
 
-      context 'with haveged = true (deprecated)' do
-        let(:params) do
-          {
-            connect: [2049],
-            accept:  20_490,
-            pki:     true,
-            haveged: true,
-          }
-        end
+      context 'with the removed haveged parameter' do
+        let(:params) { { connect: [2049], accept: 20_490, haveged: true } }
 
-        it { is_expected.to compile.with_all_deps }
-        it { is_expected.to contain_class('haveged') }
-        it { is_expected.not_to contain_class('rngd') }
+        it { is_expected.to compile.and_raise_error(%r{has no parameter named 'haveged'}) }
       end
 
       context 'with simp_options::haveged true' do
@@ -107,7 +98,7 @@ describe 'stunnel::instance' do
           let(:params) { { connect: [2049], accept: 20_490, pki: true } }
 
           it { is_expected.to compile.with_all_deps }
-          it { is_expected.to contain_class('haveged') }
+          it { is_expected.not_to contain_class('haveged') }
           it { is_expected.not_to contain_class('rngd') }
         end
 
@@ -194,7 +185,7 @@ describe 'stunnel::instance' do
           }
         end
         let(:facts) do
-          mock_selinux_false_facts(os_facts.merge(haveged__rngd_enabled: false))
+          mock_selinux_false_facts(os_facts)
         end
         let(:service_file) { File.read('spec/expected/instance/chroot-systemd.txt') }
 
@@ -228,7 +219,7 @@ describe 'stunnel::instance' do
           }
         end
         let(:facts) do
-          mock_selinux_enforcing_facts(os_facts.merge(haveged__rngd_enabled: false))
+          mock_selinux_enforcing_facts(os_facts)
         end
         let(:service_file) { File.read('spec/expected/instance/chroot-sel-systemd.txt') }
 
@@ -301,7 +292,7 @@ describe 'stunnel::instance' do
           }
         end
         let(:facts) do
-          mock_selinux_false_facts(os_facts.merge(haveged__rngd_enabled: false))
+          mock_selinux_false_facts(os_facts)
         end
 
         it {
@@ -336,7 +327,6 @@ describe 'stunnel::instance' do
         end
         let(:facts) do
           os_facts.merge(
-            haveged__rngd_enabled: false,
             init_systems: ['rc'],
           )
         end
@@ -477,7 +467,6 @@ describe 'stunnel::instance' do
               failover: 'prio',
               fips: false,
               firewall: true,
-              haveged: false,
               local: '1.2.3.4',
               ocsp: 'https://global.bar.baz',
               ocsp_flags: [ 'NOCERTS' ],
@@ -539,7 +528,6 @@ describe 'stunnel::instance' do
               failover: 'prio',
               fips: false,
               firewall: true,
-              haveged: false,
               local: '1.2.3.4',
               ocsp: 'http://foo.bar.baz',
               ocsp_flags: [ 'NOCHAIN' ],

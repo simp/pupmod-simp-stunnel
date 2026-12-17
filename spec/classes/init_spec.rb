@@ -30,15 +30,10 @@ describe 'stunnel' do
           )
         }
 
-        context 'with haveged included' do
-          let(:params) do
-            {
-              haveged: true,
-            }
-          end
+        context 'with the removed haveged parameter' do
+          let(:params) { { haveged: true } }
 
-          it { is_expected.to create_class('haveged') }
-          it { is_expected.not_to create_class('rngd') }
+          it { is_expected.to compile.and_raise_error(%r{has no parameter named 'haveged'}) }
         end
 
         context 'with rngd included' do
@@ -54,7 +49,7 @@ describe 'stunnel' do
 
           context 'by default' do
             it { is_expected.to compile.with_all_deps }
-            it { is_expected.to create_class('haveged') }
+            it { is_expected.not_to create_class('haveged') }
             it { is_expected.not_to create_class('rngd') }
           end
 

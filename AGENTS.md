@@ -45,9 +45,8 @@ when `$purge_instance_resources` is true (the default), includes
   section). `$purge_instance_resources` defaults to `true` (`init.pp`).
 - **`stunnel::install` (`manifests/install.pp`, private)** — `assert_private()`
   at `install.pp`. Installs the `stunnel` package, creates `/etc/stunnel`,
-  and conditionally `include`s `rngd` when `$stunnel::rngd` is set, or, when
-  the deprecated `$stunnel::haveged` is set, warns, asserts the optional
-  `simp/haveged` dependency and `include`s `haveged` (`install.pp`).
+  and conditionally `include`s `rngd` when `$stunnel::rngd` is set
+  (`install.pp`).
 - **`stunnel::config` (`manifests/config.pp`)** — the monolithic daemon's global
   config. Inherits `stunnel`, `include`s `stunnel::monolithic`, ensures the
   `stunnel::account`, optionally runs `pki::copy` (`config.pp`), builds
@@ -61,7 +60,7 @@ when `$purge_instance_resources` is true (the default), includes
 - **`stunnel::monolithic` (`manifests/monolithic.pp`, private)** —
   `assert_private()` at `monolithic.pp`. Contains `stunnel::config` and
   `stunnel::service` and wires the notify chain (config `~>` service, and
-  `rngd ~> service` / `haveged ~> service` when enabled).
+  `rngd ~> service` when enabled).
 - **`stunnel::account` (`manifests/account.pp`, private define)** —
   `assert_private()` at `account.pp`. `ensure_resources` the stunnel user and
   group so multiple tunnels sharing one user/group don't collide.
@@ -134,13 +133,10 @@ when `$purge_instance_resources` is true (the default), includes
   groups fail compilation when the `stunnel_openssl_version` fact
   (`lib/facter/stunnel_openssl_version.rb`) is below 3.5; with the fact
   unset (no `openssl-libs` yet), they aren't checked.
-- **`haveged` (deprecated) defaults differ between the two models.**
-  `stunnel::instance` defaults `$haveged` to `simp_options::haveged` **falling
-  back to `true` when `simp/haveged` is installed and `$rngd` is not `true`**
-  (`instance.pp`), whereas the main class `stunnel::haveged` falls back to
-  `false` (`init.pp`). `$rngd` defaults to `false` in both (per instance it can
-  be set in Hiera through `simplib::dlookup`). The `haveged`
-  parameters are deprecated and will be removed in the next major release.
+- **`rngd` is the only entropy option.** `$rngd` defaults to `false` in both
+  `stunnel` and `stunnel::instance` (per instance it can be set in Hiera
+  through `simplib::dlookup`). The `haveged` parameters were removed in
+  11.0.0, and `simp_options::haveged` is no longer read.
 - **`simp/simp_options` is NOT a declared dependency** in `metadata.json`, yet
   the manifests consume the `simp_options::*` seam via `simplib::lookup` /
   `simplib::dlookup` (both provided by `simp/simplib`). Route SIMP feature
@@ -160,7 +156,6 @@ main class reads plain `simplib::lookup('simp_options::*', ...)` toggles
 | `init.pp` | `simp_options::pki::source` | `'/etc/pki/simp/x509'` |
 | `init.pp` | `simp_options::syslog` | `false` |
 | `init.pp` | `simp_options::fips` | `pick($facts['fips_enabled'], false)` |
-| `init.pp` | `simp_options::haveged` (deprecated) | `false` |
 | `init.pp` | `simp_options::pki` | `false` |
 
 The `stunnel::connection` and `stunnel::instance` defines add a second layer via
@@ -192,6 +187,8 @@ Required module dependencies (from `metadata.json` `dependencies`):
   assembled with `concat` / `concat::fragment`.
 - `puppetlabs/stdlib` `>= 9.2.0 < 11.0.0` — `ensure_resource(s)`, `dirname`,
   `regsubst`, etc.
+- `puppet/systemd` `>= 4.0.2 < 12.0.0` — `systemd::unit_file` for the
+  `stunnel` and `stunnel_managed_by_puppet_*` service units.
 - `simp/rngd` `>= 0.2.0 < 1.0.0` — entropy daemon, `include`d when `$rngd`.
 - `simp/iptables` `>= 6.5.3 < 11.0.0` — `iptables::listen::tcp_stateful` for
   server-side firewall rules.
@@ -199,10 +196,6 @@ Required module dependencies (from `metadata.json` `dependencies`):
 - `simp/simplib` `>= 4.9.0 < 8.0.0` — `simplib::lookup`, `simplib::dlookup`,
   `simplib::validate_array_member`, the `Simplib::*` types, and the
   `fips_enabled` fact.
-
-Optional dependency (`simp.optional_dependencies`): `simp/haveged`
-`>= 0.4.5 < 1.0.0`, used only by the deprecated `$haveged` parameters and
-checked with `simplib::assert_optional_dependency`.
 
 `simp/rngd`, `simp/iptables`,
 and `simp/pki` are hard runtime dependencies even though the
