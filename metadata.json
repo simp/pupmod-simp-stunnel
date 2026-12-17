@@ -17,6 +17,10 @@
   ],
   "dependencies": [
     {
+      "name": "puppet/systemd",
+      "version_requirement": ">= 4.0.2 < 12.0.0"
+    },
+    {
       "name": "puppetlabs/concat",
       "version_requirement": ">= 6.4.0 < 11.0.0"
     },

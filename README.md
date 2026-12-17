@@ -75,12 +75,24 @@ stunnel::instance::ssl_version: 'TLSv1.2'
 `ssl_version` no longer accepts `SSLv2` or `SSLv3`.
 
 The deprecated `stunnel::haveged` and `stunnel::instance::haveged` parameters
-have been removed. Remove any settings of them before upgrading; to keep an
-entropy daemon managed, set `stunnel::rngd` or `stunnel::instance::rngd`, or
-include `haveged` yourself. Upgrading does not remove `haveged` from nodes
-where it is installed: it keeps running, but is no longer managed by this
-module. `stunnel::instance` used to include `haveged` by default whenever
-`simp/haveged` was installed, so check nodes that relied on that.
+have been removed. Remove any settings of them before upgrading. To keep an
+entropy daemon managed, include `haveged` yourself, or switch to `rngd`.
+`stunnel::rngd` and `stunnel::instance::rngd` only include the `rngd` class,
+which by default just installs `rng-tools`, so running the daemon also needs:
+
+```yaml
+stunnel::rngd: true
+rngd::service_ensure: running
+rngd::service_enable: true
+```
+
+Upgrading does not remove `haveged` from nodes where it is installed: it keeps
+running, but is no longer managed by this module. `stunnel::instance` used to
+include `haveged` by default whenever `simp/haveged` was installed, so check
+nodes that relied on that.
+
+This release also declares the `puppet/systemd` dependency, which both defines
+need. It was previously only installed alongside `simp/haveged`.
 
 ## TLS versions, cipher suites and groups
 

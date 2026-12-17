@@ -187,6 +187,8 @@ Required module dependencies (from `metadata.json` `dependencies`):
   assembled with `concat` / `concat::fragment`.
 - `puppetlabs/stdlib` `>= 9.2.0 < 11.0.0` — `ensure_resource(s)`, `dirname`,
   `regsubst`, etc.
+- `puppet/systemd` `>= 4.0.2 < 12.0.0` — `systemd::unit_file` for the
+  `stunnel` and `stunnel_managed_by_puppet_*` service units.
 - `simp/rngd` `>= 0.2.0 < 1.0.0` — entropy daemon, `include`d when `$rngd`.
 - `simp/iptables` `>= 6.5.3 < 11.0.0` — `iptables::listen::tcp_stateful` for
   server-side firewall rules.
