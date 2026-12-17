@@ -61,7 +61,6 @@ The following parameters are available in the `stunnel` class:
 * [`gid`](#-stunnel--gid)
 * [`syslog`](#-stunnel--syslog)
 * [`fips`](#-stunnel--fips)
-* [`haveged`](#-stunnel--haveged)
 * [`rngd`](#-stunnel--rngd)
 * [`purge_instance_resources`](#-stunnel--purge_instance_resources)
 
@@ -193,20 +192,6 @@ Set the fips global option
   fips option in that version of stunnel.
 
 Default value: `simplib::lookup('simp_options::fips', { 'default_value' => pick($facts['fips_enabled'], false) })`
-
-##### <a name="-stunnel--haveged"></a>`haveged`
-
-Data type: `Boolean`
-
-Deprecated; use ``rngd`` instead. Include the SIMP ``haveged`` module to
-assist with entropy generation
-
-* ``simp/haveged`` is an optional dependency and must be installed
-  separately
-* Defaults to ``simp_options::haveged``, unless ``rngd`` is ``true``
-* This parameter will be removed in the next major release
-
-Default value: `(simplib::lookup('simp_options::haveged', { 'default_value' => false }) and !$rngd`
 
 ##### <a name="-stunnel--rngd"></a>`rngd`
 
@@ -1200,7 +1185,6 @@ The following parameters are available in the `stunnel::instance` defined type:
 * [`connect`](#-stunnel--instance--connect)
 * [`accept`](#-stunnel--instance--accept)
 * [`trusted_nets`](#-stunnel--instance--trusted_nets)
-* [`haveged`](#-stunnel--instance--haveged)
 * [`rngd`](#-stunnel--instance--rngd)
 * [`firewall`](#-stunnel--instance--firewall)
 * [`pki`](#-stunnel--instance--pki)
@@ -1313,23 +1297,6 @@ connection
 * This only makes sense for servers
 
 Default value: `simplib::dlookup('stunnel::instance', 'trusted_nets', $name, { 'default_value' => simplib::lookup('simp_options::trusted_nets', { 'default_value' => ['127.0.0.1'] }) })`
-
-##### <a name="-stunnel--instance--haveged"></a>`haveged`
-
-Data type: `Boolean`
-
-Deprecated; use ``rngd`` instead. Include ``haveged`` support when setting
-up stunnel
-
-* ``simp/haveged`` is an optional dependency and must be installed
-  separately
-* Defaults to ``simp_options::haveged``. When that is unset, it defaults to
-  ``true`` if the ``simp/haveged`` module is installed (the previous
-  behavior), and ``false`` otherwise
-* Defaults to ``false`` when ``rngd`` is ``true``
-* This parameter will be removed in the next major release
-
-Default value: `simplib::dlookup('stunnel::instance', 'haveged', $name, { 'default_value' => (simplib::lookup('simp_options::haveged', { 'default_value' => simplib::module_exist('simp/haveged') }) and !$rngd) })`
 
 ##### <a name="-stunnel--instance--rngd"></a>`rngd`
 

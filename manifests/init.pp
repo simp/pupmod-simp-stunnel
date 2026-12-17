@@ -64,15 +64,6 @@
 #   * **NOTE:** This has no effect on EL < 7 due to stunnel not accepting the
 #     fips option in that version of stunnel.
 #
-# @param haveged
-#   Deprecated; use ``rngd`` instead. Include the SIMP ``haveged`` module to
-#   assist with entropy generation
-#
-#   * ``simp/haveged`` is an optional dependency and must be installed
-#     separately
-#   * Defaults to ``simp_options::haveged``, unless ``rngd`` is ``true``
-#   * This parameter will be removed in the next major release
-#
 # @param rngd
 #   Include the SIMP ``rngd`` module to assist with entropy generation
 #
@@ -100,7 +91,6 @@ class stunnel (
   Boolean                        $syslog                   = simplib::lookup('simp_options::syslog', { 'default_value' => false }),
   Boolean                        $fips                     = simplib::lookup('simp_options::fips', { 'default_value' => pick($facts['fips_enabled'], false) }),
   Boolean                        $rngd                     = false,
-  Boolean                        $haveged                  = (simplib::lookup('simp_options::haveged', { 'default_value' => false }) and !$rngd),
   Variant[Enum['simp'],Boolean]  $pki                      = simplib::lookup('simp_options::pki', { 'default_value' => false }),
   Boolean                        $purge_instance_resources = true
 ) {

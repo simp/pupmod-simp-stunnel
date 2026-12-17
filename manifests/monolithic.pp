@@ -12,10 +12,6 @@ class stunnel::monolithic {
 
   Class['stunnel::config'] ~> Class['stunnel::service']
 
-  if $stunnel::haveged {
-    Class['haveged'] ~> Class['stunnel::service']
-  }
-
   if $stunnel::rngd {
     Class['rngd'] ~> Class['stunnel::service']
   }

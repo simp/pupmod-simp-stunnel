@@ -87,13 +87,5 @@
       "name": "openvox",
       "version_requirement": ">= 8.0.0 < 10.0.0"
     }
-  ],
-  "simp": {
-    "optional_dependencies": [
-      {
-        "name": "simp/haveged",
-        "version_requirement": ">= 0.4.5 < 1.0.0"
-      }
-    ]
-  }
+  ]
 }

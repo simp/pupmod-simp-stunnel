@@ -56,7 +56,6 @@ stunnel::instance::execargs: ['arg1', 'arg2']
 stunnel::instance::failover: 'prio'
 stunnel::instance::fips: false
 stunnel::instance::firewall: true
-stunnel::instance::haveged: false
 stunnel::instance::local: '1.2.3.4'
 stunnel::instance::ocsp: 'http://foo.bar.baz'
 stunnel::instance::ocsp_flags: [ 'NOCHAIN' ]

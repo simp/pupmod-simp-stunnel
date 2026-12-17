@@ -74,6 +74,14 @@ stunnel::instance::ssl_version: 'TLSv1.2'
 
 `ssl_version` no longer accepts `SSLv2` or `SSLv3`.
 
+The deprecated `stunnel::haveged` and `stunnel::instance::haveged` parameters
+have been removed. Remove any settings of them before upgrading; to keep an
+entropy daemon managed, set `stunnel::rngd` or `stunnel::instance::rngd`, or
+include `haveged` yourself. Upgrading does not remove `haveged` from nodes
+where it is installed: it keeps running, but is no longer managed by this
+module. `stunnel::instance` used to include `haveged` by default whenever
+`simp/haveged` was installed, so check nodes that relied on that.
+
 ## TLS versions, cipher suites and groups
 
 Both defines take these TLS parameters. Each is written only when it is set.
@@ -123,11 +131,9 @@ earlier versions added to `/etc/hosts.allow` are not removed.
 By default `rngd` only installs `rng-tools`; set `rngd::service_ensure` and
 `rngd::service_enable` to run the daemon.
 
-`stunnel::haveged` and `stunnel::instance::haveged` are deprecated and will be
-removed in the next major release. Their defaults are unchanged, so existing
-sites keep `haveged` until they switch. `simp/haveged` is now an optional
-dependency and must be installed separately by sites that still use it.
-Switching to `rngd` does not remove `haveged` from nodes where it is installed.
+`stunnel::haveged` and `stunnel::instance::haveged` were removed in 11.0.0,
+along with the optional `simp/haveged` dependency, and `simp_options::haveged`
+no longer has any effect on this module. See "Breaking changes in 11.0.0".
 
 ## Setup
 

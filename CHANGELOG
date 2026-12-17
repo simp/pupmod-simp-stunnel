@@ -15,6 +15,13 @@
   be combined with `curve`. An ML-KEM group in `curves` or `curve` fails
   compilation on a node with an older OpenSSL, such as EL8
 - Add the `stunnel_openssl_version` fact, the installed `openssl-libs` version
+- BREAKING: Remove the deprecated `stunnel::haveged` and
+  `stunnel::instance::haveged` parameters, and the optional `simp/haveged`
+  dependency. `simp_options::haveged` no longer has any effect on this module.
+  Use `stunnel::rngd` or `stunnel::instance::rngd` instead. `haveged` is no
+  longer included in the catalog, but is not removed from nodes where it is
+  installed, and anything ordered against `Class['haveged']` must now include
+  `haveged` itself
 
 * Mon Nov 23 2026 Steven Pritchard <steve@sicura.us> - 10.0.1
 - Allow simp/iptables 10.x
