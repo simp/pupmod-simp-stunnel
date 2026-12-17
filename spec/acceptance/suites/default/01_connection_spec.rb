@@ -159,7 +159,7 @@ describe 'connection' do
       end
 
       context 'after reboot' do
-        it 'reboots and have selinux enforcing' do
+        it 'reboots and have selinux permissive' do
           on(host, 'puppet resource service stunnel ensure=stopped enable=false')
           host.reboot
 
@@ -167,6 +167,18 @@ describe 'connection' do
             # Restore working resolv.conf, as it has been munged by NetworkManager
             on(host, 'cp /etc/resolv.conf.bak /etc/resolv.conf')
           end
+
+          # simp/selinux boots a host that had SELinux disabled in permissive
+          # mode first, so the filesystem can be relabeled
+          result = on(host, 'getenforce')
+          expect(result.stdout).to include('Permissive')
+        end
+
+        it 'has selinux enforcing after the next run' do
+          manifest = base_manifest + <<~EOF
+            class { 'selinux': ensure => 'enforcing' }
+          EOF
+          apply_manifest_on(host, manifest, catch_failures: true)
 
           result = on(host, 'getenforce')
           expect(result.stdout).to include('Enforcing')

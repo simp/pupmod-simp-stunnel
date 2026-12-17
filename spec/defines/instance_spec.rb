@@ -43,6 +43,48 @@ describe 'stunnel::instance' do
         it { is_expected.not_to contain_class('haveged') }
       end
 
+      context 'setting TLS version, cipher suite and group options' do
+        let(:params) do
+          {
+            client:          false,
+            connect:         [2049],
+            accept:          20_490,
+            openssl_cipher_suite: ['ECDHE-RSA-AES256-GCM-SHA384'],
+            ssl_version_min: 'TLSv1.3',
+            ciphersuites:    ['TLS_AES_256_GCM_SHA384'],
+            curves:          ['SecP256r1MLKEM768', 'P-256'],
+          }
+        end
+
+        it { is_expected.to compile.with_all_deps }
+        it do
+          is_expected.to contain_file('/etc/stunnel/stunnel_managed_by_puppet_nfs.conf').with_content(
+            %r{^ciphers = ECDHE-RSA-AES256-GCM-SHA384\nciphersuites = TLS_AES_256_GCM_SHA384\ncurves = SecP256r1MLKEM768:P-256\nsslVersionMin = TLSv1.3\nverify = 2$},
+          )
+        end
+      end
+
+      context 'with a hybrid group in curves and OpenSSL 1.1.1k' do
+        let(:facts) do
+          mock_selinux_enforcing_facts(os_facts.merge(haveged__rngd_enabled: false, stunnel_openssl_version: '1.1.1k'))
+        end
+        let(:params) { { client: false, connect: [2049], accept: 20_490, curves: ['X25519MLKEM768', 'X25519'] } }
+
+        it { is_expected.to compile.and_raise_error(%r{X25519MLKEM768 needs OpenSSL 3.5 or later}) }
+      end
+
+      context 'with ssl_version and ssl_version_max both set' do
+        let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'TLSv1.2', ssl_version_max: 'TLSv1.3' } }
+
+        it { is_expected.to compile.and_raise_error(%r{'ssl_version' \(TLSv1.2\) cannot be combined with 'ssl_version_max' \(TLSv1.3\)}) }
+      end
+
+      context 'with ssl_version_min above ssl_version_max' do
+        let(:params) { { connect: [2049], accept: 20_490, ssl_version_min: 'TLSv1.3', ssl_version_max: 'TLSv1.2' } }
+
+        it { is_expected.to compile.and_raise_error(%r{'ssl_version_min' \(TLSv1.3\) is higher than 'ssl_version_max'}) }
+      end
+
       context 'with haveged = true (deprecated)' do
         let(:params) do
           {

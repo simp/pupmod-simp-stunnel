@@ -147,13 +147,59 @@
 #     TLS1.2
 #
 # @param openssl_cipher_suite
-#   OpenSSL compatible array of ciphers to allow on the system
+#   OpenSSL cipher list for TLS 1.2 and below, written as ``ciphers``
+#
+#   * When unset (or empty), ``ciphers`` is not written and stunnel uses
+#     OpenSSL's default, which follows the system crypto policy
+#     (``PROFILE=SYSTEM``) on EL
+#
+# @param ciphersuites
+#   TLS 1.3 cipher suites, in order of preference, written as
+#   ``ciphersuites``
+#
+#   * When unset, stunnel uses OpenSSL's default
+#   * Example: ``['TLS_AES_256_GCM_SHA384', 'TLS_AES_128_GCM_SHA256']``
 #
 # @param ssl_version
-#   Dictate the SSL version that can be used on the system
+#   The only TLS protocol version to allow, written as ``sslVersion``
 #
-#   * This default, combined with the default ``$ciphers``, will only negotiate
-#     at ``TLSv1.1`` or higher
+#   * Cannot be combined with ``ssl_version_min`` or ``ssl_version_max``:
+#     stunnel treats ``sslVersion`` as setting both, and how they combine
+#     depends on line order. A per-tunnel ``ssl_version_min`` therefore also
+#     needs any global ``ssl_version`` Hiera value removed.
+#   * When unset, along with ``ssl_version_min`` and ``ssl_version_max``,
+#     stunnel uses the versions allowed by the system crypto policy on EL
+#
+# @param ssl_version_min
+#   The lowest TLS protocol version to allow, written as ``sslVersionMin``
+#
+#   * Example: ``TLSv1.2`` allows TLS 1.2 and TLS 1.3
+#
+# @param ssl_version_max
+#   The highest TLS protocol version to allow, written as ``sslVersionMax``
+#
+#   * Must not be lower than ``ssl_version_min``
+#
+# @param curve
+#   A single ECDH curve or key-exchange group name, written as ``curve``
+#
+#   * Cannot be combined with ``curves``; prefer ``curves``, which also
+#     accepts a single name
+#
+# @param curves
+#   ECDH curves and key-exchange groups to offer, in order of preference,
+#   written as ``curves``
+#
+#   * Only applies to server (``client = false``) connections
+#   * When unset, stunnel uses its built-in list
+#   * To offer a post-quantum hybrid group while still serving clients that
+#     do not support it, list it first followed by classic groups, e.g.
+#     ``['X25519MLKEM768', 'X25519', 'P-256']``
+#   * ML-KEM groups (pure or hybrid) need OpenSSL 3.5 or later. Compilation
+#     fails if one is set, here or in ``curve``, on a node whose
+#     ``stunnel_openssl_version`` fact is lower
+#   * To get a list of supported groups use ``openssl list -tls-groups``
+#     (OpenSSL 3) or ``openssl ecparam -list_curves`` on your *client*
 #
 # @param options
 #   The OpenSSL library options
@@ -175,7 +221,6 @@
 # @see stunnel.conf(8)
 #
 # @param compression
-# @param curve
 # @param delay
 # @param egd
 # @param engine
@@ -237,6 +282,7 @@ define stunnel::instance (
   Optional[Stdlib::Absolutepath]              $chroot                  = simplib::dlookup('stunnel::instance', 'chroot', $name, { 'default_value' => undef }),
   Optional[Enum['zlib','rle']]                $compression             = simplib::dlookup('stunnel::instance', 'compression', $name, { 'default_value' => undef }),
   Optional[String]                            $curve                   = simplib::dlookup('stunnel::instance', 'curve', $name, { 'default_value' => undef }),
+  Optional[Array[String[1]]]                  $curves                  = simplib::dlookup('stunnel::instance', 'curves', $name, { 'default_value' => undef }),
   Boolean                                     $delay                   = simplib::dlookup('stunnel::instance', 'delay', $name, { 'default_value' => false }),
   Optional[String]                            $egd                     = simplib::dlookup('stunnel::instance', 'egd', $name, { 'default_value' => undef }),
   String                                      $engine                  = simplib::dlookup('stunnel::instance', 'engine', $name, { 'default_value' => 'auto' }),
@@ -249,7 +295,8 @@ define stunnel::instance (
   Optional[String]                            $local                   = simplib::dlookup('stunnel::instance', 'local', $name, { 'default_value' => undef }),
   Optional[Simplib::URI]                      $ocsp                    = simplib::dlookup('stunnel::instance', 'ocsp', $name, { 'default_value' => undef }),
   Stunnel::OcspFlags                          $ocsp_flags              = simplib::dlookup('stunnel::instance', 'ocsp_flags', $name, { 'default_value' => [] }),
-  Array[String]                               $openssl_cipher_suite    = simplib::dlookup('stunnel::instance', 'openssl_cipher_suite', $name, { 'default_value' => ['HIGH','-SSLv2'] }),
+  Optional[Array[String]]                     $openssl_cipher_suite    = simplib::dlookup('stunnel::instance', 'openssl_cipher_suite', $name, { 'default_value' => undef }),
+  Optional[Array[String[1]]]                  $ciphersuites            = simplib::dlookup('stunnel::instance', 'ciphersuites', $name, { 'default_value' => undef }),
   Array[String]                               $options                 = simplib::dlookup('stunnel::instance', 'options', $name, { 'default_value' => [] }),
   Optional[Stdlib::Absolutepath]              $output                  = simplib::dlookup('stunnel::instance', 'output', $name, { 'default_value' => undef }),
   Optional[Stdlib::Absolutepath]              $pid                     = simplib::dlookup('stunnel::instance', 'pid', $name, { 'default_value' => undef }),
@@ -273,7 +320,9 @@ define stunnel::instance (
   Integer                                     $gid                     = simplib::dlookup('stunnel::instance', 'gid', $name, { 'default_value' => $uid }),
   Optional[String]                            $sni                     = simplib::dlookup('stunnel::instance', 'sni', $name, { 'default_value' => undef }),
   Array[String]                               $socket_options          = simplib::dlookup('stunnel::instance', 'socket_options', $name, { 'default_value' => [] }),
-  Optional[String]                            $ssl_version             = simplib::dlookup('stunnel::instance', 'ssl_version', $name, { 'default_value' => 'TLSv1.2' }),
+  Optional[Stunnel::SslVersion]               $ssl_version             = simplib::dlookup('stunnel::instance', 'ssl_version', $name, { 'default_value' => undef }),
+  Optional[Stunnel::SslVersion]               $ssl_version_min         = simplib::dlookup('stunnel::instance', 'ssl_version_min', $name, { 'default_value' => undef }),
+  Optional[Stunnel::SslVersion]               $ssl_version_max         = simplib::dlookup('stunnel::instance', 'ssl_version_max', $name, { 'default_value' => undef }),
   Optional[Integer]                           $stack                   = simplib::dlookup('stunnel::instance', 'stack', $name, { 'default_value' => undef }),
   String                                      $stunnel_debug           = simplib::dlookup('stunnel::instance', 'stunnel_debug', $name, { 'default_value' => 'err' }),
   Boolean                                     $syslog                  = simplib::dlookup('stunnel::instance', 'syslog', $name, { 'default_value' => simplib::lookup('simp_options::syslog', { 'default_value' => false }) }),
@@ -309,15 +358,18 @@ define stunnel::instance (
 
   include 'stunnel'
 
-  # Validation for RHEL Options
-  if $fips {
-    if $ssl_version { simplib::validate_array_member($ssl_version, ['TLSv1','TLSv1.1','TLSv1.2']) }
-  }
-  else {
-    if $ssl_version {
-      simplib::validate_array_member($ssl_version, ['all','SSLv2','SSLv3','TLSv1','TLSv1.1','TLSv1.2'])
-    }
-  }
+  $_tls_settings = stunnel::tls_settings(
+    $name,
+    $ssl_version,
+    $ssl_version_min,
+    $ssl_version_max,
+    $openssl_cipher_suite,
+    $ciphersuites,
+    $curve,
+    $curves,
+    $facts['stunnel_openssl_version'],
+  )
+
   if $protocol {
     simplib::validate_array_member($protocol, ['cifs','connect','imap','nntp','pgsql','pop3','proxy','smtp'])
   }

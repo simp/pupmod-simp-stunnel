@@ -54,6 +54,61 @@ the creation of stunnel connections for services.
 | this was deemed to be too risky for use across services that are not related.
 
 
+## Breaking changes in 11.0.0
+
+`stunnel::connection` and `stunnel::instance` no longer write `ciphers =
+HIGH:-SSLv2` or `sslVersion = TLSv1.2` by default. With neither set, stunnel
+uses the TLS versions and ciphers allowed by the system crypto policy
+(`update-crypto-policies`), and can negotiate TLS 1.3. Peers on earlier
+versions of this module still connect: both sides allow TLS 1.2 with ECDHE and
+AES-GCM.
+
+To keep the previous behavior, set:
+
+```yaml
+stunnel::connection::openssl_cipher_suite: ['HIGH', '-SSLv2']
+stunnel::connection::ssl_version: 'TLSv1.2'
+stunnel::instance::openssl_cipher_suite: ['HIGH', '-SSLv2']
+stunnel::instance::ssl_version: 'TLSv1.2'
+```
+
+`ssl_version` no longer accepts `SSLv2` or `SSLv3`.
+
+## TLS versions, cipher suites and groups
+
+Both defines take these TLS parameters. Each is written only when it is set.
+
+| Parameter | stunnel option |
+|---|---|
+| `ssl_version` | `sslVersion` (cannot be combined with the next two) |
+| `ssl_version_min` | `sslVersionMin` |
+| `ssl_version_max` | `sslVersionMax` |
+| `openssl_cipher_suite` | `ciphers` (TLS 1.2 and below) |
+| `ciphersuites` | `ciphersuites` (TLS 1.3) |
+| `curves` | `curves` |
+| `curve` | `curve` (a single name; cannot be combined with `curves`) |
+
+To offer a post-quantum hybrid key exchange on a server tunnel without
+locking out clients that don't support it, list the hybrid group first
+and classic groups after it. ML-KEM groups need OpenSSL 3.5 or later, and
+compilation fails on a node with an older OpenSSL (such as EL8), so set
+this in a Hiera layer that only applies to nodes that have it:
+
+```yaml
+stunnel::instance::ssl_version_min: 'TLSv1.2'
+stunnel::instance::curves:
+  - 'X25519MLKEM768'
+  - 'X25519'
+  - 'P-256'
+```
+
+On FIPS hosts, use `SecP256r1MLKEM768` in place of `X25519MLKEM768`.
+
+Setting `ssl_version` together with `ssl_version_min` or `ssl_version_max`
+fails compilation, because `ssl_version` allows exactly one version. This
+includes a global `ssl_version` Hiera value combined with a per-tunnel
+`ssl_version_min`: remove the global value to allow a range.
+
 ## Breaking changes in 10.0.0
 
 The `tcpwrappers` parameter of `stunnel::connection` and `stunnel::instance` has
