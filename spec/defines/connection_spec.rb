@@ -29,8 +29,6 @@ describe 'stunnel::connection' do
               key = /etc/pki/simp_apps/stunnel/x509/private/foo.example.com.pem
               cert = /etc/pki/simp_apps/stunnel/x509/public/foo.example.com.pub
               CAfile = /etc/pki/simp_apps/stunnel/x509/cacerts/cacerts.pem
-              ciphers = HIGH:-SSLv2
-              sslVersion = TLSv1.2
               verify = 2
               delay = no
               renegotiation = yes
@@ -60,6 +58,51 @@ describe 'stunnel::connection' do
               dports: [params[:accept].to_s.split(':')[-1]],
             )
           }
+        end
+
+        context 'setting TLS version, cipher suite and group options' do
+          let(:title) { 'nfs' }
+          let(:params) do
+            {
+              client: false,
+              connect: [2049],
+              accept: 20_490,
+              ssl_version_min: 'TLSv1.2',
+              ssl_version_max: 'TLSv1.3',
+              ciphersuites: ['TLS_AES_256_GCM_SHA384', 'TLS_AES_128_GCM_SHA256'],
+              curves: ['X25519MLKEM768', 'X25519', 'P-256'],
+            }
+          end
+
+          it { is_expected.to compile.with_all_deps }
+          it do
+            is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(
+              %r{^CAfile = .*\nciphersuites = TLS_AES_256_GCM_SHA384:TLS_AES_128_GCM_SHA256\ncurves = X25519MLKEM768:X25519:P-256\nsslVersionMin = TLSv1.2\nsslVersionMax = TLSv1.3\nverify = 2$},
+            )
+          end
+          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").without_content(%r{^(ciphers|sslVersion) =}) }
+        end
+
+        context 'with ssl_version and ssl_version_min both set' do
+          let(:title) { 'nfs' }
+          let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'TLSv1.3', ssl_version_min: 'TLSv1.2' } }
+
+          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(%r{^sslVersion = TLSv1.3$}) }
+          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").without_content(%r{^sslVersionMin}) }
+        end
+
+        context 'with curve and curves both set' do
+          let(:title) { 'nfs' }
+          let(:params) { { connect: [2049], accept: 20_490, curve: 'X25519', curves: ['P-256'] } }
+
+          it { is_expected.to compile.and_raise_error(%r{set only one of 'curve' and 'curves'}) }
+        end
+
+        context 'with ssl_version SSLv3' do
+          let(:title) { 'nfs' }
+          let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'SSLv3' } }
+
+          it { is_expected.to compile.and_raise_error(%r{ssl_version}) }
         end
 
         context 'setting ocsp options' do

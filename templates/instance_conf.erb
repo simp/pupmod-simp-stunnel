@@ -86,15 +86,7 @@
     stunnel_conf << "CRLpath = #{@app_pki_crl}"
   end
 
-  stunnel_conf << "ciphers = #{@openssl_cipher_suite.join(':')}"
-
-  if @curve
-    stunnel_conf << "curve = #{@curve}"
-  end
-
-  if @ssl_version
-    stunnel_conf << "sslVersion = #{@ssl_version}"
-  end
+  stunnel_conf.concat(@_tls_settings)
 
   @options.each do |opt|
     stunnel_conf << "options = #{opt}"

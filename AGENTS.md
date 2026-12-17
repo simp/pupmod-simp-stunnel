@@ -124,11 +124,13 @@ when `$purge_instance_resources` is true (the default), includes
 - **Instances created before module 6.3.0 are not auto-removed.** The
   `instance.pp` header (`instance.pp`) notes there was no safe way to clean
   up pre-6.3.0 files, so those must be removed by hand.
-- **FIPS narrows the allowed `ssl_version` set.** When FIPS is on, only
-  `TLSv1`/`TLSv1.1`/`TLSv1.2` validate; when off, `all`/`SSLv2`/`SSLv3` are also
-  allowed (`connection.pp`, `instance.pp`). FIPS is **not**
-  enabled by default — the comment explains this is to keep TLS1.2 usable
-  (`config.pp`, `instance.pp`).
+- **TLS options are written only when set.** `stunnel::tls_settings`
+  (`functions/tls_settings.pp`) validates `ssl_version`, `ssl_version_min`,
+  `ssl_version_max`, `openssl_cipher_suite`, `ciphersuites`, `curve` and
+  `curves` for both defines and returns the lines both conf templates write.
+  Unset, stunnel follows the system crypto policy. `sslVersion` sets both
+  bounds in stunnel and its interaction with `sslVersionMin`/`sslVersionMax`
+  depends on line order, so only one form is ever written.
 - **`haveged` (deprecated) defaults differ between the two models.**
   `stunnel::instance` defaults `$haveged` to `simp_options::haveged` **falling
   back to `true` when `simp/haveged` is installed and `$rngd` is not `true`**

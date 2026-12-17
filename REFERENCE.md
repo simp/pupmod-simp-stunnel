@@ -24,10 +24,19 @@
 
 * [`stunnel_instance_purge`](#stunnel_instance_purge): Disables all services and removes all associated files for ``stunnel::instance`` created resources that are no longer under management.  This
 
+### Functions
+
+#### Private Functions
+
+* `stunnel::tls_settings`: Validate a tunnel's TLS parameters and return the matching stunnel
+service options, in the order they are written
+
 ### Data types
 
 * [`Stunnel::Connect`](#Stunnel--Connect): Valid entries for an stunnel ``connect`` entry
 * [`Stunnel::OcspFlags`](#Stunnel--OcspFlags): Valid stunnel OCSP flag options
+* [`Stunnel::SslVersion`](#Stunnel--SslVersion): TLS protocol versions accepted by stunnel's `sslVersion`,
+`sslVersionMin` and `sslVersionMax` options
 
 ## Classes
 
@@ -683,8 +692,12 @@ The following parameters are available in the `stunnel::connection` defined type
 * [`app_pki_cacert`](#-stunnel--connection--app_pki_cacert)
 * [`app_pki_crl`](#-stunnel--connection--app_pki_crl)
 * [`openssl_cipher_suite`](#-stunnel--connection--openssl_cipher_suite)
+* [`ciphersuites`](#-stunnel--connection--ciphersuites)
 * [`curve`](#-stunnel--connection--curve)
+* [`curves`](#-stunnel--connection--curves)
 * [`ssl_version`](#-stunnel--connection--ssl_version)
+* [`ssl_version_min`](#-stunnel--connection--ssl_version_min)
+* [`ssl_version_max`](#-stunnel--connection--ssl_version_max)
 * [`options`](#-stunnel--connection--options)
 * [`verify`](#-stunnel--connection--verify)
 * [`ocsp`](#-stunnel--connection--ocsp)
@@ -812,31 +825,90 @@ Default value: `simplib::dlookup('stunnel::connection', 'app_pki_crl', $name, { 
 
 ##### <a name="-stunnel--connection--openssl_cipher_suite"></a>`openssl_cipher_suite`
 
-Data type: `Array[String]`
+Data type: `Optional[Array[String]]`
 
-OpenSSL compatible array of ciphers to allow on the system
+OpenSSL cipher list for TLS 1.2 and below, written as ``ciphers``
 
-Default value: `simplib::dlookup('stunnel::connection', 'openssl_cipher_suite', $name, { 'default_value' => ['HIGH','-SSLv2'] })`
+* When unset (or empty), ``ciphers`` is not written and stunnel uses
+  OpenSSL's default, which follows the system crypto policy
+  (``PROFILE=SYSTEM``) on EL
+
+Default value: `simplib::dlookup('stunnel::connection', 'openssl_cipher_suite', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--connection--ciphersuites"></a>`ciphersuites`
+
+Data type: `Optional[Array[String[1]]]`
+
+TLS 1.3 cipher suites, in order of preference, written as
+``ciphersuites``
+
+* When unset, stunnel uses OpenSSL's default
+* Example: ``['TLS_AES_256_GCM_SHA384', 'TLS_AES_128_GCM_SHA256']``
+
+Default value: `simplib::dlookup('stunnel::connection', 'ciphersuites', $name, { 'default_value' => undef })`
 
 ##### <a name="-stunnel--connection--curve"></a>`curve`
 
 Data type: `Optional[String]`
 
-The ECDH curve name to use. To get a list of supported curves use:
-``openssl ecparam -list_curves`` on your *client*
+A single ECDH curve or key-exchange group name, written as ``curve``
+
+* Cannot be combined with ``curves``; prefer ``curves``, which also
+  accepts a single name
 
 Default value: `simplib::dlookup('stunnel::connection', 'curve', $name, { 'default_value' => undef })`
 
+##### <a name="-stunnel--connection--curves"></a>`curves`
+
+Data type: `Optional[Array[String[1]]]`
+
+ECDH curves and key-exchange groups to offer, in order of preference,
+written as ``curves``
+
+* Only applies to server (``client = false``) connections
+* When unset, stunnel uses its built-in list
+* To offer a post-quantum hybrid group while still serving clients that
+  do not support it, list it first followed by classic groups, e.g.
+  ``['X25519MLKEM768', 'X25519', 'P-256']``. Hybrid groups need
+  OpenSSL 3.5 or later, as on current EL9 and EL10; OpenSSL 1.1.1 on
+  EL8 rejects them and stunnel fails to start.
+* To get a list of supported groups use ``openssl list -tls-groups``
+  (OpenSSL 3) or ``openssl ecparam -list_curves`` on your *client*
+
+Default value: `simplib::dlookup('stunnel::connection', 'curves', $name, { 'default_value' => undef })`
+
 ##### <a name="-stunnel--connection--ssl_version"></a>`ssl_version`
 
-Data type: `Optional[String]`
+Data type: `Optional[Stunnel::SslVersion]`
 
-Dictate the SSL version that can be used on the system
+The only TLS protocol version to allow, written as ``sslVersion``
 
-* This default, combined with the default ``$ciphers``, will only negotiate
-  at ``TLSv1.1`` or higher
+* When set, ``ssl_version_min`` and ``ssl_version_max`` are not written,
+  since stunnel treats ``sslVersion`` as setting both
+* When unset, along with ``ssl_version_min`` and ``ssl_version_max``,
+  stunnel uses the versions allowed by the system crypto policy on EL
 
-Default value: `simplib::dlookup('stunnel::connection', 'ssl_version', $name, { 'default_value' => 'TLSv1.2' })`
+Default value: `simplib::dlookup('stunnel::connection', 'ssl_version', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--connection--ssl_version_min"></a>`ssl_version_min`
+
+Data type: `Optional[Stunnel::SslVersion]`
+
+The lowest TLS protocol version to allow, written as ``sslVersionMin``
+
+* Example: ``TLSv1.2`` allows TLS 1.2 and TLS 1.3
+
+Default value: `simplib::dlookup('stunnel::connection', 'ssl_version_min', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--connection--ssl_version_max"></a>`ssl_version_max`
+
+Data type: `Optional[Stunnel::SslVersion]`
+
+The highest TLS protocol version to allow, written as ``sslVersionMax``
+
+* Must not be lower than ``ssl_version_min``
+
+Default value: `simplib::dlookup('stunnel::connection', 'ssl_version_max', $name, { 'default_value' => undef })`
 
 ##### <a name="-stunnel--connection--options"></a>`options`
 
@@ -1140,7 +1212,12 @@ The following parameters are available in the `stunnel::instance` defined type:
 * [`client`](#-stunnel--instance--client)
 * [`fips`](#-stunnel--instance--fips)
 * [`openssl_cipher_suite`](#-stunnel--instance--openssl_cipher_suite)
+* [`ciphersuites`](#-stunnel--instance--ciphersuites)
 * [`ssl_version`](#-stunnel--instance--ssl_version)
+* [`ssl_version_min`](#-stunnel--instance--ssl_version_min)
+* [`ssl_version_max`](#-stunnel--instance--ssl_version_max)
+* [`curve`](#-stunnel--instance--curve)
+* [`curves`](#-stunnel--instance--curves)
 * [`options`](#-stunnel--instance--options)
 * [`uid`](#-stunnel--instance--uid)
 * [`gid`](#-stunnel--instance--gid)
@@ -1148,7 +1225,6 @@ The following parameters are available in the `stunnel::instance` defined type:
 * [`systemd_wantedby`](#-stunnel--instance--systemd_wantedby)
 * [`systemd_requiredby`](#-stunnel--instance--systemd_requiredby)
 * [`compression`](#-stunnel--instance--compression)
-* [`curve`](#-stunnel--instance--curve)
 * [`delay`](#-stunnel--instance--delay)
 * [`egd`](#-stunnel--instance--egd)
 * [`engine`](#-stunnel--instance--engine)
@@ -1390,22 +1466,90 @@ Default value: `simplib::dlookup('stunnel::instance', 'fips', $name, { 'default_
 
 ##### <a name="-stunnel--instance--openssl_cipher_suite"></a>`openssl_cipher_suite`
 
-Data type: `Array[String]`
+Data type: `Optional[Array[String]]`
 
-OpenSSL compatible array of ciphers to allow on the system
+OpenSSL cipher list for TLS 1.2 and below, written as ``ciphers``
 
-Default value: `simplib::dlookup('stunnel::instance', 'openssl_cipher_suite', $name, { 'default_value' => ['HIGH','-SSLv2'] })`
+* When unset (or empty), ``ciphers`` is not written and stunnel uses
+  OpenSSL's default, which follows the system crypto policy
+  (``PROFILE=SYSTEM``) on EL
+
+Default value: `simplib::dlookup('stunnel::instance', 'openssl_cipher_suite', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--instance--ciphersuites"></a>`ciphersuites`
+
+Data type: `Optional[Array[String[1]]]`
+
+TLS 1.3 cipher suites, in order of preference, written as
+``ciphersuites``
+
+* When unset, stunnel uses OpenSSL's default
+* Example: ``['TLS_AES_256_GCM_SHA384', 'TLS_AES_128_GCM_SHA256']``
+
+Default value: `simplib::dlookup('stunnel::instance', 'ciphersuites', $name, { 'default_value' => undef })`
 
 ##### <a name="-stunnel--instance--ssl_version"></a>`ssl_version`
 
+Data type: `Optional[Stunnel::SslVersion]`
+
+The only TLS protocol version to allow, written as ``sslVersion``
+
+* When set, ``ssl_version_min`` and ``ssl_version_max`` are not written,
+  since stunnel treats ``sslVersion`` as setting both
+* When unset, along with ``ssl_version_min`` and ``ssl_version_max``,
+  stunnel uses the versions allowed by the system crypto policy on EL
+
+Default value: `simplib::dlookup('stunnel::instance', 'ssl_version', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--instance--ssl_version_min"></a>`ssl_version_min`
+
+Data type: `Optional[Stunnel::SslVersion]`
+
+The lowest TLS protocol version to allow, written as ``sslVersionMin``
+
+* Example: ``TLSv1.2`` allows TLS 1.2 and TLS 1.3
+
+Default value: `simplib::dlookup('stunnel::instance', 'ssl_version_min', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--instance--ssl_version_max"></a>`ssl_version_max`
+
+Data type: `Optional[Stunnel::SslVersion]`
+
+The highest TLS protocol version to allow, written as ``sslVersionMax``
+
+* Must not be lower than ``ssl_version_min``
+
+Default value: `simplib::dlookup('stunnel::instance', 'ssl_version_max', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--instance--curve"></a>`curve`
+
 Data type: `Optional[String]`
 
-Dictate the SSL version that can be used on the system
+A single ECDH curve or key-exchange group name, written as ``curve``
 
-* This default, combined with the default ``$ciphers``, will only negotiate
-  at ``TLSv1.1`` or higher
+* Cannot be combined with ``curves``; prefer ``curves``, which also
+  accepts a single name
 
-Default value: `simplib::dlookup('stunnel::instance', 'ssl_version', $name, { 'default_value' => 'TLSv1.2' })`
+Default value: `simplib::dlookup('stunnel::instance', 'curve', $name, { 'default_value' => undef })`
+
+##### <a name="-stunnel--instance--curves"></a>`curves`
+
+Data type: `Optional[Array[String[1]]]`
+
+ECDH curves and key-exchange groups to offer, in order of preference,
+written as ``curves``
+
+* Only applies to server (``client = false``) connections
+* When unset, stunnel uses its built-in list
+* To offer a post-quantum hybrid group while still serving clients that
+  do not support it, list it first followed by classic groups, e.g.
+  ``['X25519MLKEM768', 'X25519', 'P-256']``. Hybrid groups need
+  OpenSSL 3.5 or later, as on current EL9 and EL10; OpenSSL 1.1.1 on
+  EL8 rejects them and stunnel fails to start.
+* To get a list of supported groups use ``openssl list -tls-groups``
+  (OpenSSL 3) or ``openssl ecparam -list_curves`` on your *client*
+
+Default value: `simplib::dlookup('stunnel::instance', 'curves', $name, { 'default_value' => undef })`
 
 ##### <a name="-stunnel--instance--options"></a>`options`
 
@@ -1462,14 +1606,6 @@ Data type: `Optional[Enum['zlib','rle']]`
 
 
 Default value: `simplib::dlookup('stunnel::instance', 'compression', $name, { 'default_value' => undef })`
-
-##### <a name="-stunnel--instance--curve"></a>`curve`
-
-Data type: `Optional[String]`
-
-
-
-Default value: `simplib::dlookup('stunnel::instance', 'curve', $name, { 'default_value' => undef })`
 
 ##### <a name="-stunnel--instance--delay"></a>`delay`
 
@@ -1858,3 +1994,10 @@ Alias of `Variant[Array[Simplib::Port], Array[Simplib::Netlist::Port], Simplib::
 Valid stunnel OCSP flag options
 
 Alias of `Tuple[Pattern[/(?i:NOCERTS|NOINTERN|NOSIGS|NOCHAIN|NOVERIFY|NOEXPLICIT|NOCASIGN|NODELEGATED|NOCHECKS|TRUSTOTHER|RESPID_KEY|NOTIME)/], 0]`
+
+### <a name="Stunnel--SslVersion"></a>`Stunnel::SslVersion`
+
+`all` means every version the linked OpenSSL library supports. SSLv2 and
+SSLv3 are not accepted: OpenSSL on every supported release has removed them.
+
+Alias of `Enum['all', 'TLSv1', 'TLSv1.1', 'TLSv1.2', 'TLSv1.3']`
