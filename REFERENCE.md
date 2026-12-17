@@ -869,9 +869,10 @@ written as ``curves``
 * When unset, stunnel uses its built-in list
 * To offer a post-quantum hybrid group while still serving clients that
   do not support it, list it first followed by classic groups, e.g.
-  ``['X25519MLKEM768', 'X25519', 'P-256']``. Hybrid groups need
-  OpenSSL 3.5 or later, as on current EL9 and EL10; OpenSSL 1.1.1 on
-  EL8 rejects them and stunnel fails to start.
+  ``['X25519MLKEM768', 'X25519', 'P-256']``
+* ML-KEM groups (pure or hybrid) need OpenSSL 3.5 or later. Compilation
+  fails if one is set, here or in ``curve``, on a node whose
+  ``stunnel_openssl_version`` fact is lower
 * To get a list of supported groups use ``openssl list -tls-groups``
   (OpenSSL 3) or ``openssl ecparam -list_curves`` on your *client*
 
@@ -883,8 +884,10 @@ Data type: `Optional[Stunnel::SslVersion]`
 
 The only TLS protocol version to allow, written as ``sslVersion``
 
-* When set, ``ssl_version_min`` and ``ssl_version_max`` are not written,
-  since stunnel treats ``sslVersion`` as setting both
+* Cannot be combined with ``ssl_version_min`` or ``ssl_version_max``:
+  stunnel treats ``sslVersion`` as setting both, and how they combine
+  depends on line order. A per-tunnel ``ssl_version_min`` therefore also
+  needs any global ``ssl_version`` Hiera value removed.
 * When unset, along with ``ssl_version_min`` and ``ssl_version_max``,
   stunnel uses the versions allowed by the system crypto policy on EL
 
@@ -1494,8 +1497,10 @@ Data type: `Optional[Stunnel::SslVersion]`
 
 The only TLS protocol version to allow, written as ``sslVersion``
 
-* When set, ``ssl_version_min`` and ``ssl_version_max`` are not written,
-  since stunnel treats ``sslVersion`` as setting both
+* Cannot be combined with ``ssl_version_min`` or ``ssl_version_max``:
+  stunnel treats ``sslVersion`` as setting both, and how they combine
+  depends on line order. A per-tunnel ``ssl_version_min`` therefore also
+  needs any global ``ssl_version`` Hiera value removed.
 * When unset, along with ``ssl_version_min`` and ``ssl_version_max``,
   stunnel uses the versions allowed by the system crypto policy on EL
 
@@ -1543,9 +1548,10 @@ written as ``curves``
 * When unset, stunnel uses its built-in list
 * To offer a post-quantum hybrid group while still serving clients that
   do not support it, list it first followed by classic groups, e.g.
-  ``['X25519MLKEM768', 'X25519', 'P-256']``. Hybrid groups need
-  OpenSSL 3.5 or later, as on current EL9 and EL10; OpenSSL 1.1.1 on
-  EL8 rejects them and stunnel fails to start.
+  ``['X25519MLKEM768', 'X25519', 'P-256']``
+* ML-KEM groups (pure or hybrid) need OpenSSL 3.5 or later. Compilation
+  fails if one is set, here or in ``curve``, on a node whose
+  ``stunnel_openssl_version`` fact is lower
 * To get a list of supported groups use ``openssl list -tls-groups``
   (OpenSSL 3) or ``openssl ecparam -list_curves`` on your *client*
 

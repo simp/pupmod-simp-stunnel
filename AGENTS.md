@@ -130,7 +130,10 @@ when `$purge_instance_resources` is true (the default), includes
   `curves` for both defines and returns the lines both conf templates write.
   Unset, stunnel follows the system crypto policy. `sslVersion` sets both
   bounds in stunnel and its interaction with `sslVersionMin`/`sslVersionMax`
-  depends on line order, so only one form is ever written.
+  depends on line order, so setting both forms fails compilation. ML-KEM
+  groups fail compilation when the `stunnel_openssl_version` fact
+  (`lib/facter/stunnel_openssl_version.rb`) is below 3.5; with the fact
+  unset (no `openssl-libs` yet), they aren't checked.
 - **`haveged` (deprecated) defaults differ between the two models.**
   `stunnel::instance` defaults `$haveged` to `simp_options::haveged` **falling
   back to `true` when `simp/haveged` is installed and `$rngd` is not `true`**

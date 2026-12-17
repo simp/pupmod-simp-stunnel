@@ -80,7 +80,7 @@ Both defines take these TLS parameters. Each is written only when it is set.
 
 | Parameter | stunnel option |
 |---|---|
-| `ssl_version` | `sslVersion` (takes precedence over the next two) |
+| `ssl_version` | `sslVersion` (cannot be combined with the next two) |
 | `ssl_version_min` | `sslVersionMin` |
 | `ssl_version_max` | `sslVersionMax` |
 | `openssl_cipher_suite` | `ciphers` (TLS 1.2 and below) |
@@ -90,8 +90,9 @@ Both defines take these TLS parameters. Each is written only when it is set.
 
 To offer a post-quantum hybrid key exchange on a server tunnel without
 locking out clients that don't support it, list the hybrid group first
-and classic groups after it. This needs OpenSSL 3.5 or later, as shipped
-on current EL9 and EL10 releases:
+and classic groups after it. ML-KEM groups need OpenSSL 3.5 or later, and
+compilation fails on a node with an older OpenSSL (such as EL8), so set
+this in a Hiera layer that only applies to nodes that have it:
 
 ```yaml
 stunnel::instance::ssl_version_min: 'TLSv1.2'
@@ -102,6 +103,11 @@ stunnel::instance::curves:
 ```
 
 On FIPS hosts, use `SecP256r1MLKEM768` in place of `X25519MLKEM768`.
+
+Setting `ssl_version` together with `ssl_version_min` or `ssl_version_max`
+fails compilation, because `ssl_version` allows exactly one version. This
+includes a global `ssl_version` Hiera value combined with a per-tunnel
+`ssl_version_min`: remove the global value to allow a range.
 
 ## Breaking changes in 10.0.0
 

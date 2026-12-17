@@ -64,6 +64,21 @@ describe 'stunnel::instance' do
         end
       end
 
+      context 'with a hybrid group in curves and OpenSSL 1.1.1k' do
+        let(:facts) do
+          mock_selinux_enforcing_facts(os_facts.merge(haveged__rngd_enabled: false, stunnel_openssl_version: '1.1.1k'))
+        end
+        let(:params) { { client: false, connect: [2049], accept: 20_490, curves: ['X25519MLKEM768', 'X25519'] } }
+
+        it { is_expected.to compile.and_raise_error(%r{X25519MLKEM768 needs OpenSSL 3.5 or later}) }
+      end
+
+      context 'with ssl_version and ssl_version_max both set' do
+        let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'TLSv1.2', ssl_version_max: 'TLSv1.3' } }
+
+        it { is_expected.to compile.and_raise_error(%r{'ssl_version' \(TLSv1.2\) cannot be combined with 'ssl_version_max' \(TLSv1.3\)}) }
+      end
+
       context 'with ssl_version_min above ssl_version_max' do
         let(:params) { { connect: [2049], accept: 20_490, ssl_version_min: 'TLSv1.3', ssl_version_max: 'TLSv1.2' } }
 

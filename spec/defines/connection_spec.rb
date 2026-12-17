@@ -87,8 +87,44 @@ describe 'stunnel::connection' do
           let(:title) { 'nfs' }
           let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'TLSv1.3', ssl_version_min: 'TLSv1.2' } }
 
-          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(%r{^sslVersion = TLSv1.3$}) }
-          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").without_content(%r{^sslVersionMin}) }
+          it { is_expected.to compile.and_raise_error(%r{'ssl_version' \(TLSv1.3\) cannot be combined with 'ssl_version_min' \(TLSv1.2\)}) }
+        end
+
+        context 'with a global ssl_version and a per-tunnel ssl_version_min in Hiera' do
+          let(:title) { 'nfs' }
+          let(:hieradata) { 'ssl_version_global_min_per_tunnel' }
+          let(:params) { { connect: [2049], accept: 20_490 } }
+
+          it { is_expected.to compile.and_raise_error(%r{'ssl_version' \(TLSv1.2\) cannot be combined with 'ssl_version_min' \(TLSv1.3\).*'stunnel::connection::ssl_version'}) }
+        end
+
+        context 'with only ssl_version set' do
+          let(:title) { 'nfs' }
+          let(:params) { { connect: [2049], accept: 20_490, ssl_version: 'TLSv1.2' } }
+
+          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(%r{^sslVersion = TLSv1.2$}) }
+          it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").without_content(%r{^sslVersionM}) }
+        end
+
+        context 'with a hybrid group in curves on a client tunnel' do
+          let(:title) { 'nfs' }
+          let(:params) { { client: true, connect: [2049], accept: 20_490, curves: ['X25519MLKEM768', 'X25519'] } }
+
+          context 'with OpenSSL 1.1.1k' do
+            let(:facts) { os_facts.merge(stunnel_openssl_version: '1.1.1k') }
+
+            it { is_expected.to compile.and_raise_error(%r{X25519MLKEM768 needs OpenSSL 3.5 or later, but this node has OpenSSL 1.1.1k}) }
+          end
+
+          context 'with OpenSSL 3.5.10' do
+            let(:facts) { os_facts.merge(stunnel_openssl_version: '3.5.10') }
+
+            it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(%r{^curves = X25519MLKEM768:X25519$}) }
+          end
+
+          context 'without the stunnel_openssl_version fact' do
+            it { is_expected.to create_concat__fragment("stunnel_connection_#{title}").with_content(%r{^curves = X25519MLKEM768:X25519$}) }
+          end
         end
 
         context 'with curve and curves both set' do
